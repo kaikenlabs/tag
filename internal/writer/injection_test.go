@@ -411,3 +411,120 @@ func TestUT_InjectAfter_IndentationAware_LeadingNewline(t *testing.T) {
 	expected := "  // TAG:BLOCK\n\n  foo\n  bar\n  rest\n"
 	assert.Equal(t, expected, string(got))
 }
+
+func TestUT_MergeInjection_SkipsBlockAlreadyPresent(t *testing.T) {
+	after := Inject{Matcher: "# marker", Clause: types.InjectAfter}
+	before := Inject{Matcher: "# marker", Clause: types.InjectBefore}
+	tests := []struct {
+		name    string
+		source  string
+		data    string
+		inject  Inject
+		want    string
+		skipped bool
+	}{
+		{
+			name:    "after marker, block next to marker",
+			source:  "a:\n  # marker\n  k1: v1\n  k2: v2\nb: 1\n",
+			data:    "k1: v1\nk2: v2\n",
+			inject:  after,
+			skipped: true,
+		},
+		{
+			name:    "before marker, block next to marker",
+			source:  "a:\n  k1: v1\n  k2: v2\n  # marker\n",
+			data:    "k1: v1\nk2: v2\n",
+			inject:  before,
+			skipped: true,
+		},
+		{
+			name:    "block elsewhere in the file",
+			source:  "import (\n\t\"a/b\"\n\t\"c/d\"\n\t// marker\n\t\"e/f\"\n)\n",
+			data:    "\"a/b\"\n",
+			inject:  Inject{Matcher: "// marker", Clause: types.InjectAfter},
+			skipped: true,
+		},
+		{
+			name:    "template indent differs but reindented text matches",
+			source:  "a:\n  # marker\n  k1: v1\n",
+			data:    "        k1: v1\n",
+			inject:  after,
+			skipped: true,
+		},
+		{
+			name:    "block at end of file without trailing newline",
+			source:  "a:\n  # marker\n  k1: v1",
+			data:    "k1: v1\n",
+			inject:  after,
+			skipped: true,
+		},
+		{
+			name:    "CRLF file holding the block",
+			source:  "a:\r\n  # marker\r\n  k1: v1\r\n  k2: v2\r\n",
+			data:    "k1: v1\nk2: v2\n",
+			inject:  after,
+			skipped: true,
+		},
+		{
+			name:    "CRLF file, marker at column zero",
+			source:  "# marker\r\nk1: v1\r\n",
+			data:    "k1: v1\n",
+			inject:  after,
+			skipped: true,
+		},
+		{
+			name:   "different body injects as today",
+			source: "a:\n  # marker\n  k1: v1\n",
+			data:   "k1: v2\n",
+			inject: after,
+			want:   "a:\n  # marker\n  k1: v2\n  k1: v1\n",
+		},
+		{
+			name:   "block only as part of a longer line injects",
+			source: "a:\n  # marker\n  k1: v1-extra\n",
+			data:   "k1: v1\n",
+			inject: after,
+			want:   "a:\n  # marker\n  k1: v1\n  k1: v1-extra\n",
+		},
+		{
+			name:   "same text at a different indent injects",
+			source: "a:\n  # marker\nk1: v1\n",
+			data:   "k1: v1\n",
+			inject: after,
+			want:   "a:\n  # marker\n  k1: v1\nk1: v1\n",
+		},
+		{
+			name:   "blank lines around the block are part of it",
+			source: "# marker\nhello\n",
+			data:   "\nhello\n\n",
+			inject: after,
+			want:   "# marker\n\nhello\n\nhello\n",
+		},
+		{
+			name:    "block with its blank lines already present",
+			source:  "# marker\n\nhello\n\nrest\n",
+			data:    "\nhello\n\n",
+			inject:  after,
+			skipped: true,
+		},
+		{
+			name:   "first inject without the block",
+			source: "a:\n  # marker\nb: 1\n",
+			data:   "k1: v1\n",
+			inject: before,
+			want:   "a:\n  k1: v1\n  # marker\nb: 1\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := mergeInjection([]byte(tt.source), []byte(tt.data), tt.inject)
+			if tt.skipped {
+				require.ErrorIs(t, err, ErrAlreadyInjected)
+				assert.Equal(t, tt.source, string(got))
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, string(got))
+		})
+	}
+}

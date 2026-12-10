@@ -1,6 +1,7 @@
 package writer
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -100,6 +101,7 @@ func (w *Write) AppendFile(name string, data []byte) error {
 
 // InjectIntoFile - inject before, or after a matcher for a source file.
 // If the matcher can't be found, don't do anything to the file.
+// If the file already holds the block, it is left untouched and ErrAlreadyInjected is returned.
 // Validates that the target path stays within the cached working directory
 // to prevent path traversal via malicious generator templates.
 func (w *Write) InjectIntoFile(name string, data []byte, inject Inject) error {
@@ -116,6 +118,9 @@ func (w *Write) InjectIntoFile(name string, data []byte, inject Inject) error {
 		return err
 	}
 	formattedOutput, err := mergeInjection(source, data, inject)
+	if errors.Is(err, ErrAlreadyInjected) {
+		return err
+	}
 	if err != nil {
 		slog.Error("cannot inject via matcher", "error", err, "file", name, "matcher", inject.Matcher, "clause", inject.Clause)
 		return err

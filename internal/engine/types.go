@@ -39,7 +39,7 @@ func (p OnExistingPolicy) isFail() bool {
 // GenerateResult summarises the outcome of a generation run.
 type GenerateResult struct {
 	Created     int            // files newly created
-	Skipped     int            // existing files skipped (--on-existing=skip)
+	Skipped     int            // existing files skipped (--on-existing=skip) and injects already present
 	Overwritten int            // existing files overwritten (--on-existing=overwrite)
 	Modified    int            // files appended to or injected into
 	Details     []FileOpDetail // per-file breakdown, always populated

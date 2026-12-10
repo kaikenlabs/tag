@@ -188,6 +188,9 @@ func (w *RecordingFileWriter) InjectIntoFile(name string, data []byte, inject wr
 	}
 
 	if injectErr := w.inner.InjectIntoFile(name, data, inject); injectErr != nil {
+		if errors.Is(injectErr, writer.ErrAlreadyInjected) && hashBefore != "" {
+			w.forgetSnapshot(name)
+		}
 		return injectErr
 	}
 
@@ -262,6 +265,13 @@ func (w *RecordingFileWriter) snapshotBefore(name string) (hashBefore string, ex
 	// so the caller calls RecordModify with an empty hashBefore, which
 	// RecordModify ignores (it only updates hash_after for subsequent touches).
 	return "", true, nil
+}
+
+// forgetSnapshot undoes a first-touch snapshot for an operation that left the
+// file untouched, so the next touch captures hash_before and the backup again.
+func (w *RecordingFileWriter) forgetSnapshot(name string) {
+	delete(w.rec.snapshotted, name)
+	_ = os.Remove(filepath.Join(w.rec.BackupDir(), name))
 }
 
 // backupFile copies name to the generation backup directory.

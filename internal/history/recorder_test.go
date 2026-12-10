@@ -227,3 +227,33 @@ func TestUT_RecordingWriter_MergeOpenAPIFile_NewTarget(t *testing.T) {
 	// Should error because the target file doesn't exist
 	assert.Error(t, err)
 }
+
+type alreadyInjectedWriter struct{ stubFileWriter }
+
+func (*alreadyInjectedWriter) InjectIntoFile(string, []byte, writer.Inject) error {
+	return writer.ErrAlreadyInjected
+}
+
+func TestUT_RecordingWriter_SkippedInject_LeavesNoTrace(t *testing.T) {
+	dir := t.TempDir()
+	tagDir := filepath.Join(dir, ".tag")
+
+	target := filepath.Join(dir, "router.go")
+	require.NoError(t, os.WriteFile(target, []byte("v0"), 0o644))
+	v0Hash, err := HashFile(target)
+	require.NoError(t, err)
+
+	rec := NewRecorder(tagDir)
+	rw := NewRecordingFileWriter(&alreadyInjectedWriter{}, rec)
+
+	require.ErrorIs(t, rw.InjectIntoFile(target, []byte("x"), writer.Inject{}), writer.ErrAlreadyInjected)
+	assert.Empty(t, rec.Build("gen", "generate").Files)
+	assert.NoFileExists(t, filepath.Join(rec.BackupDir(), target))
+
+	require.NoError(t, rw.AppendFile(target, []byte("v1")))
+	gen := rec.Build("gen", "generate")
+	require.Len(t, gen.Files, 1)
+	require.NotNil(t, gen.Files[0].HashBefore)
+	assert.Equal(t, v0Hash, *gen.Files[0].HashBefore)
+	assert.FileExists(t, filepath.Join(rec.BackupDir(), target))
+}
