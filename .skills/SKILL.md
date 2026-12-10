@@ -95,7 +95,7 @@ arrays, and **no block scalars**: `notes: |` followed by an indented line fails 
 
 - **Create** (default): Write new file. Fails if file already exists (use `--on-existing` to change behavior).
 - **OpenAPI** (`action: openapi`): Structurally merge rendered YAML fragment into an existing OpenAPI spec file. Inserts new paths and schemas, skips identical content (idempotent), errors on conflicts. Preserves comments, anchors, and indentation.
-- **Inject**: Insert at marker (`after:` or `before:` with `inject: true`). Indentation-aware: injected content is automatically aligned to the marker's leading whitespace.
+- **Inject**: Insert at marker (`after:` or `before:` with `inject: true`). Indentation-aware: injected content is automatically aligned to the marker's leading whitespace. Idempotent: if the target already holds the reindented block (anywhere, as whole lines), the file is left untouched and reported as `skipped`. Because the whole file is searched, keep inject blocks specific enough not to occur in another section.
 - **Append**: Add to end of file (`append: true`).
 
 Execution order: Create → OpenAPI → Inject → Append (files exist before injection/merge).

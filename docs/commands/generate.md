@@ -223,7 +223,7 @@ tag generate --dry-run crud Product --format json
 }
 ```
 
-Bare object, no envelope. `action` is the real per-file action — `inject` and `append` stay distinct, unlike the `--verbose` text summary's `modified` word which collapses both. `files` is `[]`, never `null`, on a run that touches nothing.
+Bare object, no envelope. `action` is the real per-file action — `inject` and `append` stay distinct, unlike the `--verbose` text summary's `modified` word which collapses both. An inject whose target already holds the rendered block is reported as `skip` and counted under `skipped`. `files` is `[]`, never `null`, on a run that touches nothing.
 
 In JSON mode:
 - `--dry-run` never prompts on stdin regardless of terminal state — the interactive `[y]es/[n]o/[a]ll/[q]uit` review is a text-mode-only feature.
@@ -433,6 +433,8 @@ inject: true
 before: "// END MARKER"
 ---
 ```
+
+An inject runs at most once per block. If the target already holds the rendered block, reindented to the marker and anywhere in the file as whole lines, tag leaves the file untouched and reports it as `skipped` (`"action": "skip"` in `--format json`). A skipped inject shows no `--dry-run` diff and records no history entry for the file. The match covers the whole file, not only the lines next to the marker, so a block that also appears in another section at the same indent counts as present: make an inject block specific enough not to occur elsewhere. The match is exact: a block that a formatter rewrote after injection no longer matches and is injected again.
 
 ### Description
 ```

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -212,10 +213,17 @@ func (c *Core) Generate(data Data) (GenerateResult, error) {
 			result.Details = append(result.Details, FileOpDetail{Path: item.To, Action: fileaction.ActionAppend})
 
 		case template.ActionInject:
-			if err := c.fwr.InjectIntoFile(item.To, item.Output, writer.Inject{
+			err := c.fwr.InjectIntoFile(item.To, item.Output, writer.Inject{
 				Matcher: item.InjectMatcher,
 				Clause:  item.InjectClause,
-			}); err != nil {
+			})
+			if errors.Is(err, writer.ErrAlreadyInjected) {
+				slog.Info(chalk.Yellow("skipped"), "file", item.To, "reason", "already injected")
+				result.Skipped++
+				result.Details = append(result.Details, FileOpDetail{Path: item.To, Action: fileaction.ActionSkip})
+				continue
+			}
+			if err != nil {
 				slog.Error("cannot inject to file", "file", item.To, "error", err)
 				return result, err
 			}

@@ -138,6 +138,9 @@ func mergeInjection(source, dataInjection []byte, inject Inject) ([]byte, error)
 
 	// Reindent injected content to match the marker's indentation level.
 	data = reindentLines(data, markerIndent, lineEnd)
+	if containsBlock(src, data) {
+		return source, ErrAlreadyInjected
+	}
 
 	// Ensure injected content is separated from the marker by a newline.
 	// For InjectBefore: data must end with a newline so the marker stays on its own line.
@@ -155,4 +158,25 @@ func mergeInjection(source, dataInjection []byte, inject Inject) ([]byte, error)
 	result.WriteString(data)
 	result.WriteString(after)
 	return []byte(result.String()), nil
+}
+
+// containsBlock reports whether block occurs in src as whole lines, ignoring
+// line-ending style and the block's final line terminator.
+func containsBlock(src, block string) bool {
+	src = strings.ReplaceAll(src, "\r\n", "\n")
+	block = strings.TrimSuffix(strings.ReplaceAll(block, "\r\n", "\n"), "\n")
+	if strings.TrimSpace(block) == "" {
+		return false
+	}
+	for off := 0; ; {
+		i := strings.Index(src[off:], block)
+		if i == -1 {
+			return false
+		}
+		start, end := off+i, off+i+len(block)
+		if (start == 0 || src[start-1] == '\n') && (end == len(src) || src[end] == '\n') {
+			return true
+		}
+		off = start + 1
+	}
 }

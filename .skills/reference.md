@@ -955,7 +955,9 @@ tag generate --dry-run crud Product --format json
 ```
 
 `action` is the real per-file action — `inject` and `append` stay distinct, unlike the
-`--verbose` text summary's `modified` word which deliberately collapses both. `files` is
+`--verbose` text summary's `modified` word which deliberately collapses both. An inject
+whose target already holds the rendered block is reported as `skip` and counted under
+`skipped`; the file is left untouched and no history entry is recorded for it. `files` is
 `[]`, never `null`, on a run that touches nothing. In JSON mode, `--dry-run` never
 prompts on stdin regardless of terminal state (the interactive diff review is a
 text-mode-only feature), hook output and a failed post-generation hook's warning are
